@@ -1,0 +1,18 @@
+sequenceDiagram
+  participant S as Source transaction feed
+  participant B as Bronze Delta
+  participant V as Silver validation
+  participant R as Reconciliation
+  participant E as Exception data product
+  participant G as Gold metrics
+  S->>B: Deliver transaction event
+  B->>V: Read raw event
+  V->>V: Cast, validate, deduplicate by event_id
+  V->>R: Valid posted/captured transactions
+  R->>R: Match stable settlement reference
+  alt Matched and amount agrees
+    R->>G: MATCHED control record
+  else Missing or amount differs
+    R->>E: Persist exception and reason
+    R->>G: Exception control totals
+  end

@@ -1,0 +1,68 @@
+{
+  "name": "pl_financial_batch_ingestion",
+  "properties": {
+    "parameters": {
+      "fileName": {
+        "type": "string",
+        "defaultValue": "transactions.csv"
+      },
+      "sourceFolder": {
+        "type": "string",
+        "defaultValue": "landing/financial"
+      }
+    },
+    "activities": [
+      {
+        "name": "Copy_transactions_to_landing",
+        "type": "Copy",
+        "dependsOn": [],
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 2,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "typeProperties": {
+          "source": {
+            "type": "DelimitedTextSource",
+            "storeSettings": {
+              "type": "AzureBlobStorageReadSettings",
+              "recursive": false
+            }
+          },
+          "sink": {
+            "type": "DelimitedTextSink",
+            "storeSettings": {
+              "type": "AzureBlobStorageWriteSettings",
+              "copyBehavior": "PreserveHierarchy"
+            }
+          },
+          "enableStaging": false
+        },
+        "inputs": [
+          {
+            "referenceName": "ds_financial_source",
+            "type": "DatasetReference"
+          }
+        ],
+        "outputs": [
+          {
+            "referenceName": "ds_financial_landing",
+            "type": "DatasetReference",
+            "parameters": {
+              "fileName": {
+                "value": "@pipeline().parameters.fileName",
+                "type": "Expression"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "annotations": [
+      "reference-template",
+      "synthetic-data"
+    ]
+  }
+}

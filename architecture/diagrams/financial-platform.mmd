@@ -1,0 +1,23 @@
+flowchart LR
+  subgraph Sources
+    A[Core banking batch]
+    B[Payment events]
+    C[Settlement files]
+  end
+  A --> D[ADLS Gen2 landing]
+  C --> D
+  B --> E[Azure Event Hubs]
+  D --> F[ADF orchestration]
+  E --> G[Databricks streaming]
+  F --> H[Bronze Delta]
+  G --> H
+  H --> I[Silver validation and dedup]
+  I --> J[Risk indicators]
+  I --> K[Settlement reconciliation]
+  J --> L[Gold data products]
+  K --> L
+  L --> M[Power BI / APIs]
+  N[Unity Catalog / Key Vault / RBAC] -.-> H
+  N -.-> I
+  O[Azure Monitor / job telemetry] -.-> F
+  O -.-> G
