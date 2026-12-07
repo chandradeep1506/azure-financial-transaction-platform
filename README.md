@@ -1,117 +1,164 @@
 # Azure Financial Transaction Intelligence Platform
 
-An independent, synthetic-data reference implementation for a modern banking transaction data platform on Microsoft Azure and Azure Databricks.
+[![Python transformation tests](https://github.com/chandradeep1506/azure-financial-transaction-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/chandradeep1506/azure-financial-transaction-platform/actions/workflows/tests.yml)
 
-> **Portfolio scope:** architecture and implementation reference, not a production banking system, certified fraud solution, or live cloud deployment. All sample records are fictional. No real customer, account, card, payment, or bank data is included.
+An independent portfolio reference implementation demonstrating a financial data platform using Microsoft Azure, Azure Databricks, PySpark and Delta Lake.
+
+> **Scope:** All records are fictional and synthetic. This is an architecture/code reference—not a live banking system, payment processor, certified fraud or AML solution, or production deployment. It must not be used for real financial decisions.
+
+## At a glance
+
+| Capability | Demonstrated approach |
+|---|---|
+| Batch ingestion | ADLS Gen2 landing and Azure Data Factory pipeline template |
+| Event ingestion | Azure Event Hubs Kafka-compatible pattern and Structured Streaming example |
+| Data architecture | Bronze, Silver and Gold medallion layers on Delta Lake |
+| Data quality | Schema casting, required-field/business validation and quarantine |
+| Replay protection | Event-level deduplication using stable source event identifiers |
+| Reconciliation | Internal transaction-to-settlement matching and exception outcomes |
+| Risk indicators | Explainable deterministic demonstration rules |
+| Governance | Data classification, access, masking and secret-management guidance |
+| CI | GitHub Actions executes the PySpark test suite |
 
 ## Business problems addressed
 
-- Duplicate and replayed payment events
-- Invalid and inconsistent transaction records
-- Late-arriving and out-of-order events
-- Source-to-settlement reconciliation breaks
-- Explainable rule-based transaction risk indicators
-- Sensitive-field protection, lineage, auditability and operational recovery
-- Reliable batch and streaming ingestion patterns
+| Common problem | Platform response |
+|---|---|
+| Duplicate or replayed events | Deduplicate by source event identifier; retain ingestion metadata |
+| Invalid source records | Validate fields and values; retain rejected rows with reasons |
+| Late/out-of-order events | Preserve event time separately from ingestion time |
+| Transaction/settlement breaks | Produce matched and exception reconciliation outcomes |
+| Unexplained risk flags | Use transparent rules and reason-oriented outputs |
+| Sensitive data exposure | Apply classification, least-privilege access and masking guidance |
+| Pipeline delays/failures | Define operational metrics, monitoring and recovery practices |
 
-## Architecture
+## Solution architecture
+
+Batch and streaming ingestion converge on a common Delta Lake medallion architecture.
 
 ```mermaid
 flowchart LR
-  A[Core banking / payment simulators] --> B[ADLS Gen2 landing]
+  A[Core banking / payment source simulators] --> B[ADLS Gen2 landing]
   A2[Payment event simulator] --> C[Azure Event Hubs]
-  B --> D[ADF batch ingestion]
+  B --> D[Azure Data Factory]
   C --> E[Databricks Structured Streaming]
   D --> F[Bronze Delta]
   E --> F
   F --> G[Silver validation and deduplication]
   G --> H[Risk indicators and reconciliation]
-  H --> I[Gold Delta / curated data products]
-  I --> J[Power BI / downstream APIs]
+  H --> I[Gold curated data products]
+  I --> J[Analytics / downstream consumers]
   K[Unity Catalog, Key Vault, RBAC, audit] -. governance .-> F
   K -. governance .-> G
   K -. governance .-> I
-  L[Azure Monitor / job telemetry] -. observability .-> D
+  L[Monitoring and job telemetry] -. observability .-> D
   L -. observability .-> E
 ```
 
-See [`architecture/architecture-overview.md`](architecture/architecture-overview.md) and [`architecture/diagrams/`](architecture/diagrams/).
+Design details:
+- [Architecture overview](architecture/architecture-overview.md)
+- [Architecture decisions](architecture/architecture-decisions.md)
+- [Financial platform diagram](architecture/diagrams/financial-platform.mmd)
+- [Reconciliation sequence](architecture/diagrams/reconciliation-sequence.mmd)
 
-## Repository layout
+## End-to-end data flow
+
+1. **Land:** receive fictional extracts in ADLS Gen2 or events through Event Hubs.
+2. **Bronze:** preserve source values and ingestion metadata for traceability and replay.
+3. **Silver:** cast and validate records, deduplicate events and route invalid rows to quarantine.
+4. **Risk indicators:** evaluate deterministic sample rules, such as high-value and repeated-activity indicators. These are demonstration signals, not fraud conclusions.
+5. **Reconcile:** compare posted transactions with settlement records and identify matched or exceptional cases.
+6. **Gold:** publish aggregate transaction and reconciliation data products for analytics.
+
+## Repository structure
 
 ```text
 .
-├── architecture/       # Architecture overview, decisions, Mermaid diagrams
-├── sample-data/        # Fictional transaction and settlement CSVs
-├── src/financial_platform/
-│   ├── schemas.py
-│   ├── transformations.py
-│   ├── risk_rules.py
-│   └── reconciliation.py
-├── databricks/         # Notebook-ready batch and streaming examples
-├── adf/                # Parameterised ADF pipeline template
-├── streaming/          # Event Hubs Kafka-compatible ingestion pattern
-├── governance/         # Data classification, masking and access model
-├── monitoring/         # Metrics, alerting and recovery guidance
-├── tests/              # PySpark transformation tests
-└── docs/               # Deployment, operations and production-readiness notes
+├── .github/workflows/       # Automated PySpark tests
+├── adf/pipelines/            # ADF batch pipeline template
+├── architecture/             # Overview, decisions and diagrams
+├── databricks/               # Bronze, Silver and Gold notebook examples
+├── docs/                     # Deployment, reconciliation, risk and readiness
+├── governance/               # Data classification and access guidance
+├── monitoring/               # Operational metrics and alerting guidance
+├── sample-data/              # Fictional transactions and settlements
+├── src/financial_platform/   # Transformation, risk and reconciliation logic
+├── streaming/                # Event Hubs to Delta example
+└── tests/                    # Automated transformation/reconciliation tests
 ```
 
-## Quick start: local transformation tests
+## Data products and design principles
 
-Requires Python 3.10+, Java compatible with the selected PySpark release, and dependencies in `requirements-test.txt`.
+| Output | Purpose |
+|---|---|
+| Bronze transaction records | Source evidence and ingestion metadata |
+| Silver validated transactions | Typed, validated and deduplicated records |
+| Silver quarantine | Rejected records and validation reasons |
+| Risk indicators | Explainable rule-based investigation signals |
+| Settlement reconciliation | Matched and exception outcomes |
+| Gold transaction metrics | Curated aggregate transaction measures |
+| Gold reconciliation metrics | Reconciliation control totals |
+
+- Assume at-least-once event delivery and design processing for replay.
+- Use event identifiers for event idempotency; a transaction can have multiple lifecycle events.
+- Retain event time and ingestion time.
+- Keep reversals and refunds distinct from duplicate events.
+- Use fixed-precision decimal values and currency codes.
+- Review schema evolution explicitly; quarantine invalid data rather than silently dropping it.
+
+## Run tests locally
+
+Requirements: Python 3.10+ and Java compatible with the PySpark version in `requirements-test.txt`.
 
 ```bash
 python -m venv .venv
-# Windows: .venv\Scripts\activate
-# macOS/Linux: source .venv/bin/activate
+# Windows PowerShell:
+.venv\\Scripts\\Activate.ps1
+# macOS/Linux:
+# source .venv/bin/activate
 python -m pip install -r requirements-test.txt
 python -m pytest -q
 ```
 
-The tests exercise transformation logic with synthetic rows. They do **not** validate Azure connectivity, Event Hubs authentication, ADF execution, workspace permissions, cloud performance or production SLAs.
+## Continuous integration
 
-## Databricks execution
+GitHub Actions runs on pushes, pull requests and manual dispatch. It installs Java and Python dependencies, then executes `pytest -q`.
 
-1. Upload the files under `sample-data/` to a governed Unity Catalog Volume.
-2. Upload `src/financial_platform/` as workspace files or package it as a wheel.
-3. Import and run notebooks in `databricks/` in the documented order.
-4. Use Serverless-compatible notebook execution in Free Edition for supported Spark logic. Do not deploy the included Azure job/ADF templates to Free Edition.
-5. For full Azure integration, configure the Azure resources and identity separately as described in [`docs/deployment-guide.md`](docs/deployment-guide.md).
+- [View workflow and test history](https://github.com/chandradeep1506/azure-financial-transaction-platform/actions)
+- The badge at the top reflects workflow status.
 
-The notebooks use a configurable catalog and Volume path. Replace placeholders; do not commit credentials.
+A passing CI run validates the automated tests in the GitHub runner. It does **not** prove Azure connectivity, cloud deployment, streaming throughput, production SLAs or end-to-end integration.
 
-## Main data products
+## Databricks and Azure setup
 
-| Layer | Data product | Purpose |
-|---|---|---|
-| Bronze | `transactions_raw` | Append-oriented source records with ingestion metadata |
-| Silver | `transactions` | Typed, validated and deduplicated transaction events |
-| Silver | `transactions_quarantine` | Rejected records and reasons |
-| Silver | `transaction_risk_indicators` | Explainable rule flags; not a fraud verdict |
-| Silver | `settlement_reconciliation` | Matched, missing and amount-mismatch outcomes |
-| Gold | `daily_transaction_metrics` | Daily volume and value by currency/channel/type |
-| Gold | `daily_reconciliation_metrics` | Reconciliation control totals |
+1. Provision Azure resources separately for a full integration environment.
+2. Upload the fictional CSVs from `sample-data/` to a governed Unity Catalog Volume.
+3. Upload or package `src/financial_platform/` so notebooks can import the reusable logic.
+4. Configure catalog, Volume paths, identities and secrets for your environment.
+5. Run the notebooks in `databricks/` in the documented order.
+6. Create and parameterise ADF linked services and datasets before importing the pipeline template.
 
-## Engineering principles
+See the [deployment guide](docs/deployment-guide.md). Databricks Free Edition can be used for supported Serverless Spark logic; Azure integration templates require separately provisioned Azure services and permissions. Never commit credentials or secret values.
 
-- At-least-once event delivery is assumed; idempotency is implemented at the data layer.
-- Event ID is the preferred replay key; transaction ID is a business identifier and may have multiple lifecycle events.
-- Event time and ingestion time are both retained.
-- Reversals/refunds are not silently treated as duplicates.
-- Risk rules are deterministic, transparent demonstration rules and require model/rule governance before real use.
-- Monetary values use fixed precision decimal types, not floating-point arithmetic.
-- Reconciliation is explicit and produces exceptions for investigation.
-- Schema changes are reviewed rather than blindly auto-merged.
+## Engineering documentation
 
-## Status and limitations
+- [Deployment guide](docs/deployment-guide.md)
+- [Production-readiness assessment](docs/production-readiness.md)
+- [Reconciliation rules](docs/reconciliation-rules.md)
+- [Risk rules](docs/risk-rules.md)
+- [Data classification and access](governance/data-classification-and-access.md)
+- [Operational metrics](monitoring/operational-metrics.md)
 
-This repository is a reference implementation. It is not evidence of a deployed or load-tested banking platform. Cloud integrations are templates until deployed and validated in an Azure subscription. See [`docs/production-readiness.md`](docs/production-readiness.md).
+## Scope, limitations and responsible use
 
-## Suggested interview narrative
+This project does not implement payment authorisation, ledger posting, funds movement, card-network protocols, AML screening, regulatory reporting certification or a validated fraud model. Risk rules are simple and explainable. Reconciliation uses synthetic fields and simplified matching assumptions; real financial processing requires approved accounting, fee, FX, reversal and settlement rules.
 
-“I designed an event-driven financial transaction data platform that supports batch and streaming ingestion, replay-safe processing, validation and quarantine, explainable risk indicators, and source-to-settlement reconciliation. The implementation separates raw evidence from curated business data, preserves event and ingestion timestamps, and includes governance and operational recovery considerations.”
+No live Azure resources have been provisioned or validated. ADF and Event Hubs assets are templates/examples until configured and tested in an Azure subscription. No production load, security, disaster-recovery or penetration testing is claimed. Review [Production readiness](docs/production-readiness.md) before adapting any pattern to a real environment.
+
+## Portfolio summary
+
+Demonstrates architecture patterns across batch and streaming ingestion, medallion modelling, data quality, event deduplication, reconciliation, explainable rule indicators, governance, observability and automated testing using fictional financial data.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+MIT. See [LICENSE](LICENSE).
